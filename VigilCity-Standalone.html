@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vigil City - 3D Financial Air Traffic Control</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0e27;
+            color: #00ff88;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .panel {
+            position: fixed;
+            background: rgba(10, 14, 39, 0.92);
+            backdrop-filter: blur(15px);
+            font-family: monospace;
+            font-size: 12px;
+            border-radius: 8px;
+            z-index: 100;
+            font-weight: normal;
+        }
+        
+        .stats-top-left {
+            top: 20px;
+            left: 20px;
+            border: 2px solid #00ff88;
+            padding: 18px;
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.2);
+            color: #00ff88;
+            min-width: 280px;
+        }
+        
+        .stats-top-right {
+            top: 20px;
+            right: 20px;
+            border: 2px solid #ff3333;
+            padding: 18px;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.2);
+            color: #ff3333;
+            min-width: 220px;
+            background: rgba(255, 0, 0, 0.08);
+        }
+        
+        .detail-panel {
+            bottom: 20px;
+            right: 20px;
+            border: 2px solid #00ff88;
+            padding: 20px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+            color: #00ff88;
+            max-width: 350px;
+            max-height: 70vh;
+            overflow-y: auto;
+            display: none;
+        }
+        
+        .detail-panel.red {
+            border-color: #ff3333;
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.5);
+        }
+        
+        .controls {
+            bottom: 20px;
+            left: 20px;
+            border: 1px solid #00aa44;
+            padding: 10px;
+            color: #00aa44;
+            font-size: 10px;
+            background: rgba(10, 14, 39, 0.8);
+            max-width: 280px;
+        }
+        
+        .panel-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #00ff88;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(0, 255, 136, 0.2);
+            padding-bottom: 10px;
+        }
+        
+        .panel-title.red {
+            color: #ff3333;
+        }
+        
+        .row {
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .label {
+            color: #ff6600;
+        }
+        
+        .value {
+            color: #00ff88;
+        }
+        
+        .risk-high {
+            color: #ff3333;
+        }
+        
+        .risk-medium {
+            color: #ffaa00;
+        }
+        
+        .risk-low {
+            color: #00ff88;
+        }
+        
+        .ai-box {
+            margin-top: 12px;
+            padding: 10px;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 4px;
+            font-size: 11px;
+        }
+        
+        .ai-box.red {
+            background: rgba(255, 0, 0, 0.1);
+            border-color: rgba(255, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <!-- Stats Panel (Top-Left) -->
+    <div class="panel stats-top-left">
+        <div class="panel-title">▓ VIGIL CITY v1.0</div>
+        <div style="border-bottom: 1px solid rgba(0, 255, 136, 0.3); padding-bottom: 8px; margin-bottom: 8px; font-size: 11px;">
+            <div class="row">
+                <span class="label">🏦 Financial Nodes:</span>
+                <span class="value" id="nodeCount">8</span>
+            </div>
+            <div class="row">
+                <span class="label">📡 Active Txns:</span>
+                <span class="value" id="txnCount">0</span>
+            </div>
+            <div class="row">
+                <span class="label">💰 Volume:</span>
+                <span class="value" id="volumeCount">$0M</span>
+            </div>
+        </div>
+        <div class="row" style="font-size: 11px;">
+            <span class="label">📍 Selected:</span>
+            <span class="value" id="selectedNode">None</span>
+        </div>
+        <div style="font-size: 10px; color: #00aa44; margin-top: 8px; font-style: italic;">
+            → Click towers for details
+        </div>
+    </div>
+    
+    <!-- Risk Alert Panel (Top-Right) -->
+    <div class="panel stats-top-right">
+        <div class="panel-title red">⚠ THREAT LEVEL</div>
+        <div style="font-size: 24px; font-weight: bold; margin-bottom: 8px; color: #ff6666;" id="riskCount">0</div>
+        <div style="font-size: 11px; color: #ff6666; margin-bottom: 6px;">
+            High-Risk Transactions Flagged
+        </div>
+        <div style="font-size: 10px; padding: 6px; background: rgba(255, 51, 51, 0.2); border-radius: 4px; color: #ffaaaa;" id="riskStatus">
+            🟡 MODERATE
+        </div>
+    </div>
+    
+    <!-- Detail Panel (Bottom-Right) -->
+    <div class="panel detail-panel" id="detailPanel">
+        <div class="panel-title" id="detailTitle">📍 Node Details</div>
+        <div id="detailContent"></div>
+    </div>
+    
+    <!-- Controls Panel (Bottom-Left) -->
+    <div class="panel controls">
+        <div style="margin-bottom: 6px; font-weight: bold;">💡 CONTROLS:</div>
+        <div>🖱 Left: Rotate | Middle: Pan | Scroll: Zoom</div>
+        <div style="margin-top: 6px;">Click any tower for transaction details</div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // ============================================================================
+        // MOCK DATA & UTILITIES
+        // ============================================================================
+        
+        const LOCATIONS = [
+            { name: 'New York', pos: [-15, 0, -15] },
+            { name: 'London', pos: [15, 0, -15] },
+            { name: 'Tokyo', pos: [15, 0, 15] },
+            { name: 'Sydney', pos: [-15, 0, 15] },
+            { name: 'Toronto', pos: [0, 0, -20] },
+            { name: 'Dubai', pos: [0, 0, 20] },
+            { name: 'Singapore', pos: [-20, 0, 0] },
+            { name: 'Frankfurt', pos: [20, 0, 0] }
+        ];
+        
+        const DEVICE_TYPES = ['mobile', 'desktop', 'tablet', 'unknown'];
+        const CARD_TYPES = ['VISA', 'MASTERCARD', 'AMEX', 'DISCOVER'];
+        
+        function generateMockTransactions(count = 200) {
+            const transactions = [];
+            for (let i = 0; i < count; i++) {
+                const srcLoc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+                const destLoc = LOCATIONS[Math.floor(Math.random() * LOCATIONS.length)];
+                
+                if (srcLoc === destLoc) continue;
+                
+                transactions.push({
+                    id: `TXN_${i.toString().padStart(6, '0')}`,
+                    amount: Math.random() * 50000,
+                    device: DEVICE_TYPES[Math.floor(Math.random() * DEVICE_TYPES.length)],
+                    card: `${CARD_TYPES[Math.floor(Math.random() * CARD_TYPES.length)]}_${Math.random().toString(36).substr(2, 9).toUpperCase()}`,
+                    srcName: srcLoc.name,
+                    destName: destLoc.name,
+                    srcIdx: LOCATIONS.indexOf(srcLoc),
+                    destIdx: LOCATIONS.indexOf(destLoc),
+                    srcPos: srcLoc.pos,
+                    destPos: destLoc.pos,
+                    isFraud: Math.random() > 0.9 ? 1 : 0
+                });
+            }
+            return transactions;
+        }
+        
+        function calculateRiskScore(tx, seed = 0) {
+            const pseudoRandom = (s) => {
+                const x = Math.sin(s) * 10000;
+                return x - Math.floor(x);
+            };
+            
+            let score = 0;
+            if (tx.amount > 10000) score += 0.3;
+            if (tx.amount > 25000) score += 0.2;
+            if (tx.device === 'mobile') score += 0.15;
+            if (pseudoRandom(seed + 1) > 0.85) score += 0.2;
+            if (pseudoRandom(seed + 2) > 0.9) score += 0.15;
+            score += tx.isFraud * 0.4;
+            return Math.min(score + pseudoRandom(seed) * 0.1, 1.0);
+        }
+        
+        function getAIReason(riskScore, tx) {
+            const reasons = [];
+            if (tx.amount > 25000) reasons.push('Large Amount');
+            if (tx.device === 'mobile') reasons.push('Mobile Device');
+            if (riskScore > 0.7) reasons.push('Location Anomaly');
+            if (tx.isFraud) reasons.push('Fraud Pattern Detected');
+            if (riskScore > 0.8) reasons.push('Unusual Velocity');
+            return reasons.length > 0 ? reasons.join(', ') : 'Low Risk Profile';
+        }
+        
+        // ============================================================================
+        // THREE.JS SCENE SETUP
+        // ============================================================================
+        
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0e27);
+        
+        const canvas = document.getElementById('canvas');
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(30, 20, 30);
+        
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+        
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 30, 20);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+        
+        const pointLight1 = new THREE.PointLight(0x0088ff, 0.5);
+        pointLight1.position.set(0, 20, 0);
+        scene.add(pointLight1);
+        
+        const pointLight2 = new THREE.PointLight(0xff0044, 0.3);
+        pointLight2.position.set(-30, 15, -30);
+        scene.add(pointLight2);
+        
+        // Grid
+        const gridHelper = new THREE.GridHelper(100, 50, 0x1a2a4a, 0x3a5a7a);
+        gridHelper.position.y = -0.1;
+        scene.add(gridHelper);
+        
+        // ============================================================================
+        // TOWERS (NODES)
+        // ============================================================================
+        
+        const towers = [];
+        const towerMeshes = [];
+        let selectedTowerId = null;
+        
+        LOCATIONS.forEach((loc, idx) => {
+            const group = new THREE.Group();
+            group.position.set(loc.pos[0], loc.pos[1], loc.pos[2]);
+            
+            const liquidity = 8 + Math.sin(idx) * 2;
+            
+            // Main tower
+            const geometry = new THREE.BoxGeometry(2, liquidity, 2);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x00ff88,
+                emissive: 0x00aa44,
+                emissiveIntensity: 0.5,
+                metalness: 0.7,
+                roughness: 0.2
+            });
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.y = liquidity / 2;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            mesh.userData = { nodeId: idx, isNode: true };
+            group.add(mesh);
+            
+            // Glow layer
+            const glowGeom = new THREE.BoxGeometry(2.2, liquidity + 0.2, 2.2);
+            const glowMat = new THREE.MeshBasicMaterial({
+                color: 0x00ff88,
+                transparent: true,
+                opacity: 0.15
+            });
+            const glowMesh = new THREE.Mesh(glowGeom, glowMat);
+            glowMesh.position.y = liquidity / 2;
+            group.add(glowMesh);
+            
+            // Label
+            const canvas2d = document.createElement('canvas');
+            canvas2d.width = 256;
+            canvas2d.height = 256;
+            const ctx = canvas2d.getContext('2d');
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = '#00ff88';
+            ctx.font = 'Bold 40px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`Node ${idx}`, 128, 128);
+            
+            const texture = new THREE.CanvasTexture(canvas2d);
+            const spriteMaterial = new THREE.SpriteMaterial({ map: texture });
+            const sprite = new THREE.Sprite(spriteMaterial);
+            sprite.scale.set(3, 3, 1);
+            sprite.position.y = liquidity + 1.5;
+            group.add(sprite);
+            
+            scene.add(group);
+            towers.push({
+                id: idx,
+                group: group,
+                mesh: mesh,
+                glowMesh: glowMesh,
+                liquidity: liquidity,
+                riskLevel: 0,
+                lastHover: 0
+            });
+            towerMeshes.push(mesh);
+        });
+        
+        // ============================================================================
+        // PARTICLES & LINES
+        // ============================================================================
+        
+        let transactions = [];
+        let particles = null;
+        let lines = null;
+        
+        function updateTransactions(txns) {
+            transactions = txns;
+            updateParticles();
+            updateLines();
+        }
+        
+        function updateParticles() {
+            if (particles) scene.remove(particles);
+            
+            const positions = new Float32Array(transactions.length * 3);
+            const colors = new Float32Array(transactions.length * 3);
+            
+            transactions.forEach((tx, idx) => {
+                const riskScore = calculateRiskScore(tx, idx);
+                const srcPos = LOCATIONS[tx.srcIdx].pos;
+                
+                positions[idx * 3] = srcPos[0];
+                positions[idx * 3 + 1] = srcPos[1];
+                positions[idx * 3 + 2] = srcPos[2];
+                
+                if (riskScore > 0.8) {
+                    colors[idx * 3] = 1;
+                    colors[idx * 3 + 1] = 0;
+                    colors[idx * 3 + 2] = 0;
+                } else {
+                    colors[idx * 3] = 0;
+                    colors[idx * 3 + 1] = 1;
+                    colors[idx * 3 + 2] = 0;
+                }
+            });
+            
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            
+            const material = new THREE.PointsMaterial({
+                size: 0.4,
+                sizeAttenuation: true,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.9
+            });
+            
+            particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+        }
+        
+        function updateLines() {
+            if (lines) scene.remove(lines);
+            
+            const linesGroup = new THREE.Group();
+            
+            transactions.forEach((tx, idx) => {
+                const riskScore = calculateRiskScore(tx, idx);
+                const color = riskScore > 0.8 ? 0xff0000 : 0x00ff00;
+                
+                const points = [
+                    new THREE.Vector3(...tx.srcPos),
+                    new THREE.Vector3(...tx.destPos)
+                ];
+                
+                const geometry = new THREE.BufferGeometry().setFromPoints(points);
+                const material = new THREE.LineBasicMaterial({
+                    color: color,
+                    linewidth: riskScore > 0.8 ? 3 : 1.5,
+                    transparent: true,
+                    opacity: 0.7
+                });
+                
+                const line = new THREE.Line(geometry, material);
+                linesGroup.add(line);
+            });
+            
+            scene.add(linesGroup);
+            lines = linesGroup;
+        }
+        
+        // ============================================================================
+        // MOUSE INTERACTION
+        // ============================================================================
+        
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        
+        canvas.addEventListener('click', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(towerMeshes);
+            
+            if (intersects.length > 0) {
+                selectedTowerId = intersects[0].object.userData.nodeId;
+                updateDetailPanel();
+            }
+        });
+        
+        // ============================================================================
+        // UI UPDATES
+        // ============================================================================
+        
+        function updateDetailPanel() {
+            const panel = document.getElementById('detailPanel');
+            const content = document.getElementById('detailContent');
+            
+            if (selectedTowerId === null) {
+                panel.style.display = 'none';
+                document.getElementById('selectedNode').textContent = 'None';
+                return;
+            }
+            
+            document.getElementById('selectedNode').textContent = `Node ${selectedTowerId}`;
+            
+            const relatedTxns = transactions.filter(
+                tx => tx.srcIdx === selectedTowerId || tx.destIdx === selectedTowerId
+            );
+            
+            if (relatedTxns.length === 0) {
+                panel.style.display = 'none';
+                return;
+            }
+            
+            const sortedTxns = [...relatedTxns].sort((a, b) => {
+                const riskA = calculateRiskScore(a, transactions.indexOf(a));
+                const riskB = calculateRiskScore(b, transactions.indexOf(b));
+                return riskB - riskA;
+            });
+            
+            const sampleTx = sortedTxns[0];
+            const riskScore = calculateRiskScore(sampleTx, transactions.indexOf(sampleTx));
+            const aiReason = getAIReason(riskScore, sampleTx);
+            const isSource = sampleTx.srcIdx === selectedTowerId;
+            const counterParty = isSource ? sampleTx.destName : sampleTx.srcName;
+            
+            const detailTitle = document.getElementById('detailTitle');
+            detailTitle.textContent = `📍 Node ${selectedTowerId} - ${LOCATIONS[selectedTowerId].name}`;
+            
+            if (riskScore > 0.8) {
+                panel.classList.add('red');
+                detailTitle.classList.add('red');
+            } else {
+                panel.classList.remove('red');
+                detailTitle.classList.remove('red');
+            }
+            
+            const riskClass = riskScore > 0.8 ? 'risk-high' : riskScore > 0.5 ? 'risk-medium' : 'risk-low';
+            const barLength = Math.ceil(riskScore * 10);
+            
+            content.innerHTML = `
+                <div style="border-bottom: 1px solid rgba(0, 255, 136, 0.2); padding-bottom: 10px; margin-bottom: 10px;">
+                    <div class="row">
+                        <span class="label">Status:</span>
+                        <span>${relatedTxns.length > 5 ? '🔴 ACTIVE' : '🟡 MONITORING'}</span>
+                    </div>
+                    <div class="row">
+                        <span class="label">Risk Level:</span>
+                        <span class="${riskClass}">${(riskScore * 100).toFixed(0)}% ${'█'.repeat(barLength)}</span>
+                    </div>
+                </div>
+                
+                <div style="margin-bottom: 12px; font-size: 11px; color: #00aa44; text-transform: uppercase;">Sample Transaction</div>
+                <div class="row"><span class="label">ID:</span> <span style="font-size: 10px;">${sampleTx.id}</span></div>
+                <div class="row"><span class="label">Amount:</span> <span>$${sampleTx.amount.toFixed(2)}</span></div>
+                <div class="row"><span class="label">Device:</span> <span>${sampleTx.device}</span></div>
+                <div class="row"><span class="label">Card:</span> <span style="font-size: 10px;">${sampleTx.card.substring(0, 20)}...</span></div>
+                <div class="row"><span class="label">Flow:</span> <span>${isSource ? '→' : '←'} ${counterParty}</span></div>
+                
+                <div class="ai-box${riskScore > 0.8 ? ' red' : ''}">
+                    <div style="color: #ffaa00; margin-bottom: 4px; font-weight: bold;">🤖 AI_REASON:</div>
+                    <div>${aiReason}</div>
+                </div>
+                
+                <div style="margin-top: 12px; font-size: 10px; color: #555; border-top: 1px solid rgba(0, 255, 136, 0.1); padding-top: 8px;">
+                    Related: ${relatedTxns.length} txns | Fraud: ${sampleTx.isFraud ? '⚠️ YES' : '✓ NO'}
+                </div>
+            `;
+            
+            panel.style.display = 'block';
+        }
+        
+        function updateStats() {
+            const highRisk = transactions.filter((tx, idx) => calculateRiskScore(tx, idx) > 0.8).length;
+            const totalVolume = transactions.reduce((sum, tx) => sum + tx.amount, 0);
+            
+            document.getElementById('txnCount').textContent = transactions.length;
+            document.getElementById('volumeCount').textContent = `$${(totalVolume / 1000000).toFixed(1)}M`;
+            document.getElementById('riskCount').textContent = highRisk;
+            
+            const riskStatus = document.getElementById('riskStatus');
+            const riskColor = highRisk > 20 ? '#ff0000' : highRisk > 10 ? '#ffaa00' : '#ff6666';
+            const riskText = highRisk > 20 ? '🔴 CRITICAL' : highRisk > 10 ? '🟠 HIGH' : '🟡 MODERATE';
+            riskStatus.textContent = riskText;
+            riskStatus.style.color = riskColor;
+            
+            // Update tower colors based on related transactions
+            towers.forEach(tower => {
+                const relatedTxns = transactions.filter(
+                    tx => tx.srcIdx === tower.id || tx.destIdx === tower.id
+                );
+                
+                if (relatedTxns.length > 0) {
+                    const maxRisk = Math.max(...relatedTxns.map((tx, idx) => 
+                        calculateRiskScore(tx, transactions.indexOf(tx))
+                    ));
+                    tower.riskLevel = Math.min(maxRisk, 1);
+                } else {
+                    tower.riskLevel = 0;
+                }
+                
+                const color = tower.riskLevel > 0.6 ? 0xff3333 : 0x00ff88;
+                const emissive = tower.riskLevel > 0.6 ? 0xff0000 : 0x00aa44;
+                tower.mesh.material.color.setHex(color);
+                tower.mesh.material.emissive.setHex(emissive);
+                tower.glowMesh.material.color.setHex(color);
+            });
+        }
+        
+        // ============================================================================
+        // ANIMATION LOOP
+        // ============================================================================
+        
+        let animationTime = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            animationTime += 0.016;
+            
+            // Update particle positions
+            if (particles && particles.geometry.attributes.position) {
+                const positions = particles.geometry.attributes.position.array;
+                
+                transactions.forEach((tx, idx) => {
+                    const progress = (animationTime * 0.5 + idx * 0.1) % 1;
+                    const srcPos = LOCATIONS[tx.srcIdx].pos;
+                    const destPos = LOCATIONS[tx.destIdx].pos;
+                    
+                    positions[idx * 3] = srcPos[0] + (destPos[0] - srcPos[0]) * progress;
+                    positions[idx * 3 + 1] = srcPos[1] + (destPos[1] - srcPos[1]) * progress;
+                    positions[idx * 3 + 2] = srcPos[2] + (destPos[2] - srcPos[2]) * progress;
+                });
+                
+                particles.geometry.attributes.position.needsUpdate = true;
+            }
+            
+            // Pulse towers
+            towers.forEach((tower, idx) => {
+                const pulse = 0.5 + Math.sin(animationTime * 3 + idx) * 0.5;
+                const intensity = tower.riskLevel > 0.6 ? 2 : 1;
+                tower.glowMesh.material.emissiveIntensity = pulse * intensity;
+            });
+            
+            renderer.render(scene, camera);
+        }
+        
+        // ============================================================================
+        // INITIALIZATION
+        // ============================================================================
+        
+        // Initialize with mock data
+        const initialTxns = generateMockTransactions(200);
+        updateTransactions(initialTxns);
+        updateStats();
+        animate();
+        
+        // Add new transactions periodically
+        setInterval(() => {
+            const newTxns = generateMockTransactions(8);
+            const allTxns = [...transactions.slice(-120), ...newTxns];
+            updateTransactions(allTxns);
+            updateStats();
+        }, 1500);
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // Basic orbit controls with mouse
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        
+        canvas.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            previousMousePosition = { x: e.clientX, y: e.clientY };
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging && e.buttons === 1) {
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+                
+                const theta = Math.atan2(camera.position.z, camera.position.x);
+                const phi = Math.acos(camera.position.y / camera.position.length());
+                const radius = camera.position.length();
+                
+                const newTheta = theta + deltaX * 0.01;
+                const newPhi = Math.max(0.1, Math.min(Math.PI - 0.1, phi + deltaY * 0.01));
+                
+                camera.position.x = radius * Math.sin(newPhi) * Math.cos(newTheta);
+                camera.position.y = radius * Math.cos(newPhi);
+                camera.position.z = radius * Math.sin(newPhi) * Math.sin(newTheta);
+                camera.lookAt(0, 0, 0);
+                
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            }
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+        
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const zoomSpeed = 0.1;
+            const direction = camera.position.clone().normalize();
+            const distance = camera.position.length();
+            const newDistance = Math.max(10, Math.min(100, distance + e.deltaY * zoomSpeed));
+            camera.position.copy(direction.multiplyScalar(newDistance));
+            camera.lookAt(0, 0, 0);
+        });
+    </script>
+</body>
+</html>
